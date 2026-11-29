@@ -36,7 +36,7 @@ Prérequis : JDK 17 + Android Studio (ou SDK Android avec `ANDROID_HOME` renseig
 # Génère le wrapper si le jar n'est pas présent, puis compile :
 gradle wrapper        # à faire une seule fois si gradle-wrapper.jar manque
 ./gradlew assembleDebug
-# APK : app/build/outputs/apk/debug/app-debug.apk
+# APK : app/build/outputs/apk/debug/LectoScan.apk
 ./gradlew assembleRelease   # APK signé à configurer (keystore) pour diffusion
 ```
 
@@ -53,7 +53,7 @@ Cette compatibilité est **protégée automatiquement pour toutes les futures ve
 
 ## APK prêt à l'emploi
 
-Les APK compilés par la CI sont dans le dépôt : [`apk/app-debug.apk`](apk/app-debug.apk) (installable directement, Android 8.0+) et [`apk/app-release-unsigned.apk`](apk/app-release-unsigned.apk) (à signer pour diffusion).
+Les APK compilés par la CI sont dans le dépôt : [`apk/LectoScan.apk`](apk/LectoScan.apk) (installable directement, Android 8.0+) et [`apk/LectoScan-release-unsigned.apk`](apk/LectoScan-release-unsigned.apk) (à signer pour diffusion).
 
 ## CI / APK compilé automatiquement
 

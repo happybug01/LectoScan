@@ -56,4 +56,32 @@ class SpreadDetectorTest {
         assertEquals(99, left.width)
         assertEquals(1, right.width)
     }
+
+    @Test
+    fun fullWidthBlockHasNoGutter() {
+        val blocks = listOf(block(0, 50, 1000, 500))
+        assertEquals(null, SpreadDetector.findGutterX(blocks, 1000))
+        assertFalse(SpreadDetector.isSpread(blocks, 1000))
+    }
+
+    @Test
+    fun gutterBetweenColumnsIsDetected() {
+        val blocks = listOf(block(10, 10, 300, 400), block(350, 10, 650, 400), block(700, 10, 990, 400))
+        val gutter = SpreadDetector.findGutterX(blocks, 1000)
+        assertNotNull(gutter)
+        assertTrue(gutter!! in 300..350 || gutter in 650..700)
+        assertTrue(SpreadDetector.isSpread(blocks, 1000))
+    }
+
+    @Test
+    fun oneSidedTextIsNotASpread() {
+        val blocks = listOf(block(50, 50, 450, 500), block(60, 520, 440, 900))
+        assertFalse(SpreadDetector.isSpread(blocks, 1000))
+    }
+
+    @Test
+    fun tinyRightColumnIsNotASpread() {
+        val blocks = listOf(block(50, 50, 450, 900), block(600, 50, 950, 70, text = "ab"))
+        assertFalse(SpreadDetector.isSpread(blocks, 1000))
+    }
 }

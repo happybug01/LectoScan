@@ -71,6 +71,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.navigation.NavController
 import com.google.android.gms.tasks.Tasks
+import com.lectoscan.data.BookScope
 import com.lectoscan.data.PageSide
 import com.lectoscan.data.ScanMode
 import com.lectoscan.data.ScanSession
@@ -315,6 +316,7 @@ fun CameraScanScreen(
     }
 
     val isBook = session?.mode == ScanMode.BOOK
+    val isWholeBook = isBook && session?.bookScope == BookScope.WHOLE
 
     Scaffold(
         topBar = {
@@ -363,7 +365,11 @@ fun CameraScanScreen(
                         onClick = {},
                         label = {
                             Text(
-                                if (isBook) "Cadrez la double page du livre" else "Cadrez la page du document",
+                                when {
+                                    isWholeBook -> "Livre complet — couvertures avant/arrière incluses"
+                                    isBook -> "Cadrez la double page du livre"
+                                    else -> "Cadrez la page du document"
+                                },
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         },
@@ -420,10 +426,13 @@ fun CameraScanScreen(
                             Spacer(Modifier.width(8.dp))
                         }
                         val base = when (scanState) {
-                            ScanState.SEARCHING -> if (isBook) {
-                                "Photo automatique dès que la double page est nette"
-                            } else {
-                                "Photo automatique dès que la page est nette"
+                            ScanState.SEARCHING -> when {
+                                isWholeBook && pageCount == 0 ->
+                                    "Commencez par la couverture avant du livre"
+                                isWholeBook ->
+                                    "Double page du livre — pensez à la couverture arrière à la fin"
+                                isBook -> "Photo automatique dès que la double page est nette"
+                                else -> "Photo automatique dès que la page est nette"
                             }
                             ScanState.CAPTURING -> statusMessage.ifEmpty { "Analyse de la page…" }
                             ScanState.SAVED -> statusMessage
@@ -511,7 +520,14 @@ fun CameraScanScreen(
         AlertDialog(
             onDismissRequest = { showFinishDialog = false },
             title = { Text("Terminer le scan ?") },
-            text = { Text("Les $pageCount page(s) enregistrées sont conservées. Vous pourrez exporter le document depuis l'accueil.") },
+            text = {
+                Text(
+                    if (isWholeBook)
+                        "Les $pageCount page(s) sont enregistrées. Dernière étape pour un livre complet : la couverture arrière. Vous pourrez ensuite exporter depuis l'accueil."
+                    else
+                        "Les $pageCount page(s) enregistrées sont conservées. Vous pourrez exporter le document depuis l'accueil."
+                )
+            },
             confirmButton = {
                 Button(onClick = {
                     showFinishDialog = false

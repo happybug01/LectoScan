@@ -5,6 +5,9 @@ import androidx.room.PrimaryKey
 
 enum class ScanMode { BOOK, DOCUMENT }
 
+/** Portée d'un scan de livre : une partie choisie, ou le livre entier (couvertures incluses). */
+enum class BookScope { PART, WHOLE }
+
 enum class SessionStatus { ACTIVE, DONE, TRASHED }
 
 @Entity(tableName = "sessions")
@@ -16,4 +19,5 @@ data class ScanSession(
     val createdAt: Long,
     val updatedAt: Long,
     val trashedAt: Long? = null,
+    val bookScope: BookScope = BookScope.PART,
 )

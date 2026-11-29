@@ -54,4 +54,19 @@ class QualityCheckerTest {
         val q = QualityChecker.evaluate(result(QualityChecker.MIN_CHARS, 1), blur = QualityChecker.MIN_BLUR)
         assertTrue(q.ok)
     }
+
+    @Test
+    fun scoreIsAlwaysBetween0And100() {
+        val high = QualityChecker.evaluate(result(10000, 50), blur = 10000.0)
+        assertTrue(high.score in 0..100)
+        assertEquals(100, high.score)
+        val low = QualityChecker.evaluate(result(0, 0), blur = 0.0)
+        assertEquals(0, low.score)
+    }
+
+    @Test
+    fun justBelowBlurThresholdIsNotOk() {
+        val q = QualityChecker.evaluate(result(200, 3), blur = QualityChecker.MIN_BLUR - 0.5)
+        assertFalse(q.ok)
+    }
 }

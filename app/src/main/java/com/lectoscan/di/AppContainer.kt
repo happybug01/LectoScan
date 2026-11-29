@@ -11,7 +11,7 @@ class AppContainer(context: Context) {
         context.applicationContext,
         AppDatabase::class.java,
         "lectoscan.db"
-    ).build()
+    ).addMigrations(AppDatabase.MIGRATION_1_2).build()
 
     val repository: SessionRepository = SessionRepository(database, context.applicationContext.filesDir)
 

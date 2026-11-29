@@ -38,6 +38,14 @@ android {
     buildFeatures {
         compose = true
     }
+    applicationVariants.all { variant ->
+        variant.outputs.all { output ->
+            output.outputFileName = when (variant.buildType.name) {
+                "debug" -> "LectoScan.apk"
+                else -> "LectoScan-release-unsigned.apk"
+            }
+        }
+    }
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }

@@ -134,4 +134,38 @@ class ImageProcessorTest {
         assertEquals(500, out.width)
         assertEquals(250, out.height)
     }
+
+    @Test
+    fun grayscaleProducesGrayPixels() {
+        val bmp = pageBitmap(20, 20, Rect(2, 2, 18, 18))
+        val g = ImageProcessor.grayscale(bmp)
+        val px = IntArray(1)
+        g.getPixels(px, 0, 1, 5, 5, 1, 1)
+        val c = px[0]
+        assertEquals((c shr 16) and 0xFF, (c shr 8) and 0xFF)
+        assertEquals((c shr 8) and 0xFF, c and 0xFF)
+    }
+
+    @Test
+    fun sharpenKeepsDimensions() {
+        val bmp = pageBitmap(60, 40, Rect(5, 5, 55, 35))
+        val s = ImageProcessor.sharpen(bmp)
+        assertEquals(60, s.width)
+        assertEquals(40, s.height)
+    }
+
+    @Test
+    fun enhanceForOcrCapsSize() {
+        val big = pageBitmap(3000, 2000, Rect(100, 100, 2900, 1900))
+        val out = ImageProcessor.enhanceForOcr(big)
+        assertTrue(kotlin.math.max(out.width, out.height) <= 2400)
+    }
+
+    @Test
+    fun cleanDocumentKeepsAspectAndCapsSize() {
+        val big = pageBitmap(3000, 2000, Rect(100, 100, 2900, 1900))
+        val out = ImageProcessor.cleanDocument(big)
+        assertTrue(kotlin.math.max(out.width, out.height) <= 1800)
+        assertEquals(out.width.toFloat() / out.height.toFloat(), 1.5f, 0.01f)
+    }
 }

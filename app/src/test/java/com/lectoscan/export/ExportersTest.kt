@@ -57,6 +57,33 @@ class ExportersTest {
     }
 
     @Test
+    fun txtKeepsPageOrderWithOneSeparatorPerGap() {
+        val out = ByteArrayOutputStream()
+        Exporters.exportTxt(listOf(page(0, "première"), page(1, "deuxième"), page(2, "troisième")), out)
+        val s = out.toString(Charsets.UTF_8)
+        val i1 = s.indexOf("première")
+        val i2 = s.indexOf("deuxième")
+        val i3 = s.indexOf("troisième")
+        assertTrue(i1 >= 0 && i1 < i2 && i2 < i3)
+        assertEquals(2, s.count { it == '\u000C' })
+    }
+
+    @Test
+    fun docxContainsSessionTitle() {
+        val out = ByteArrayOutputStream()
+        Exporters.exportDocx(listOf(page(0, "contenu")), "Mon Livre Complet", out)
+        val zip = ZipInputStream(ByteArrayInputStream(out.toByteArray()))
+        var entry = zip.nextEntry
+        var document = ""
+        while (entry != null) {
+            if (entry.name == "word/document.xml") document = zip.readBytes().toString(Charsets.UTF_8)
+            entry = zip.nextEntry
+        }
+        assertTrue(document.contains("Mon Livre Complet"))
+        assertTrue(document.contains("contenu"))
+    }
+
+    @Test
     fun docxEscapesXmlInText() {
         val out = ByteArrayOutputStream()
         Exporters.exportDocx(listOf(page(0, "a < b & \"c\"")), "Test", out)

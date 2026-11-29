@@ -55,6 +55,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.lectoscan.data.BookScope
+import com.lectoscan.data.BookTitles
 import com.lectoscan.data.ScanMode
 import com.lectoscan.data.ScanSession
 import com.lectoscan.data.SessionStatus
@@ -71,6 +73,7 @@ import kotlinx.coroutines.withContext
 fun HomeScreen(container: AppContainer, navController: NavController) {
     val sessions by container.repository.sessions.collectAsStateWithLifecycle(initialValue = emptyList())
     var showNewDialog by remember { mutableStateOf(false) }
+    var showBookScopeDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     Scaffold(
@@ -148,13 +151,34 @@ fun HomeScreen(container: AppContainer, navController: NavController) {
             onDismiss = { showNewDialog = false },
             onChoose = { mode ->
                 showNewDialog = false
+                if (mode == ScanMode.BOOK) {
+                    showBookScopeDialog = true
+                } else {
+                    scope.launch {
+                        val date = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date())
+                        val session = container.repository.createSession(
+                            BookTitles.sessionTitle(mode, null, null, date),
+                            mode
+                        )
+                        navController.navigate("camera/${session.id}")
+                    }
+                }
+            }
+        )
+    }
+
+    if (showBookScopeDialog) {
+        BookScopeDialog(
+            onDismiss = { showBookScopeDialog = false },
+            onChoose = { bookScope, partName ->
+                showBookScopeDialog = false
                 scope.launch {
                     val date = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date())
-                    val title = when (mode) {
-                        ScanMode.BOOK -> "Livre du $date"
-                        ScanMode.DOCUMENT -> "Document du $date"
-                    }
-                    val session = container.repository.createSession(title, mode)
+                    val session = container.repository.createSession(
+                        BookTitles.sessionTitle(ScanMode.BOOK, bookScope, partName, date),
+                        ScanMode.BOOK,
+                        bookScope
+                    )
                     navController.navigate("camera/${session.id}")
                 }
             }
@@ -280,6 +304,70 @@ private fun NewScanDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Fermer") }
+        }
+    )
+}
+
+@Composable
+private fun BookScopeDialog(
+    onDismiss: () -> Unit,
+    onChoose: (BookScope, String?) -> Unit,
+) {
+    var partName by remember { mutableStateOf("") }
+    var choosePart by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Quel livre scanner ?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!choosePart) {
+                    Text("Scannez le livre en entier ou seulement une partie ?")
+                    OutlinedButton(
+                        onClick = { onChoose(BookScope.WHOLE, null) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Book, contentDescription = null)
+                        Spacer(Modifier.padding(4.dp))
+                        Column {
+                            Text("Le livre en entier")
+                            Text(
+                                "Couverture avant + toutes les pages + couverture arrière",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { choosePart = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Description, contentDescription = null)
+                        Spacer(Modifier.padding(4.dp))
+                        Text("Une partie du livre seulement")
+                    }
+                } else {
+                    Text("Nommez cette partie (ex : « Chapitres 1 à 5 ») :")
+                    androidx.compose.material3.OutlinedTextField(
+                        value = partName,
+                        onValueChange = { partName = it },
+                        singleLine = true,
+                        label = { Text("Nom de la partie") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = { onChoose(BookScope.PART, partName) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Scanner cette partie")
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Annuler") }
         }
     )
 }

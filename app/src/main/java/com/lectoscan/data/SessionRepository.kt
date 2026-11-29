@@ -16,7 +16,7 @@ class SessionRepository(
     val sessions: Flow<List<ScanSession>> = db.sessionDao().observeAll()
     val trash: Flow<List<ScanSession>> = db.sessionDao().observeTrash()
 
-    suspend fun createSession(title: String, mode: ScanMode): ScanSession {
+    suspend fun createSession(title: String, mode: ScanMode, bookScope: BookScope = BookScope.PART): ScanSession {
         val now = System.currentTimeMillis()
         val session = ScanSession(
             id = UUID.randomUUID().toString(),
@@ -25,6 +25,7 @@ class SessionRepository(
             status = SessionStatus.ACTIVE,
             createdAt = now,
             updatedAt = now,
+            bookScope = bookScope,
         )
         db.sessionDao().insert(session)
         sessionDir(session.id).mkdirs()

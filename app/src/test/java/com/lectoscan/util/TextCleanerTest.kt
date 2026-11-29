@@ -29,4 +29,20 @@ class TextCleanerTest {
     fun trimsLineEndsAndWholeText() {
         assertEquals("a\nb", TextCleaner.clean("  a  \nb \n"))
     }
+
+    @Test
+    fun handlesCrLfLineBreaks() {
+        assertEquals("a\nb", TextCleaner.clean("a\r\nb"))
+    }
+
+    @Test
+    fun keepsSingleParagraphBreak() {
+        assertEquals("a\n\nb", TextCleaner.clean("a\n\nb"))
+    }
+
+    @Test
+    fun emptyInputStaysEmpty() {
+        assertEquals("", TextCleaner.clean(""))
+        assertEquals("", TextCleaner.clean("   \n\n  "))
+    }
 }

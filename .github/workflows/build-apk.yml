@@ -72,8 +72,8 @@ jobs:
         with:
           name: lectoscan-apk
           path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            app/build/outputs/apk/release/app-release-unsigned.apk
+            app/build/outputs/apk/debug/LectoScan.apk
+            app/build/outputs/apk/release/LectoScan-release-unsigned.apk
           retention-days: 30
 
       - name: Publier les APK frais dans le dépôt (apk/) — maj auto à chaque build
@@ -81,8 +81,8 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p apk
-          cp app/build/outputs/apk/debug/app-debug.apk apk/app-debug.apk
-          cp app/build/outputs/apk/release/app-release-unsigned.apk apk/app-release-unsigned.apk
+          cp app/build/outputs/apk/debug/LectoScan.apk apk/LectoScan.apk
+          cp app/build/outputs/apk/release/LectoScan-release-unsigned.apk apk/LectoScan-release-unsigned.apk
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add apk/
