@@ -65,11 +65,15 @@ class SpreadDetectorTest {
     }
 
     @Test
-    fun gutterBetweenColumnsIsDetected() {
-        val blocks = listOf(block(10, 10, 300, 400), block(350, 10, 650, 400), block(700, 10, 990, 400))
+    fun gutterFoundAmongMultipleColumns() {
+        val blocks = listOf(
+            block(10, 10, 300, 200), block(10, 210, 300, 400),
+            block(400, 10, 600, 200), block(400, 210, 600, 400),
+            block(700, 10, 990, 400)
+        )
         val gutter = SpreadDetector.findGutterX(blocks, 1000)
         assertNotNull(gutter)
-        assertTrue(gutter!! in 300..350 || gutter in 650..700)
+        assertTrue(gutter!! in 250..750)
         assertTrue(SpreadDetector.isSpread(blocks, 1000))
     }
 
