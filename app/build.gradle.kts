@@ -45,7 +45,7 @@ android {
         // Garde-fou CI : le build échoue si une API > minSdk (28) est utilisée sans garde
         // Build.VERSION.SDK_INT. Protège la compatibilité Android 9 pour les futures versions.
         abortOnError = true
-        checkOnly("NewApi", "InlinedApi")
+        checkOnly += setOf("NewApi", "InlinedApi")
     }
 }
 
