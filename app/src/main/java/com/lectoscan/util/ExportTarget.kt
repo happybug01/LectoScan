@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
 import java.io.OutputStream
 
@@ -17,8 +18,13 @@ object ExportTarget {
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, displayName)
             put(MediaStore.Downloads.MIME_TYPE, mimeType)
-            put(MediaStore.Downloads.RELATIVE_PATH, "Download/LectoScan")
-            put(MediaStore.Downloads.IS_PENDING, 1)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Downloads.RELATIVE_PATH, "Download/LectoScan")
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            } else {
+                @Suppress("DEPRECATION")
+                put(MediaStore.Files.FileColumns.DATA, "${Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)}/LectoScan/$displayName")
+            }
         }
         val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL)
@@ -35,8 +41,10 @@ object ExportTarget {
     }
 
     fun finalize(context: Context, uri: Uri) {
-        val values = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
-        context.contentResolver.update(uri, values, null, null)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
+            context.contentResolver.update(uri, values, null, null)
+        }
     }
 
     fun abort(context: Context, uri: Uri) {

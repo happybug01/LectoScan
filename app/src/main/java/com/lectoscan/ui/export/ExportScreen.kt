@@ -1,5 +1,10 @@
 package com.lectoscan.ui.export
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.navigation.NavController
 import com.lectoscan.data.ScannedPage
 import com.lectoscan.di.AppContainer
@@ -68,6 +74,17 @@ fun ExportScreen(
     var fileName by remember { mutableStateOf("") }
     var exporting by remember { mutableStateOf(false) }
     var resultMessage by remember { mutableStateOf<String?>(null) }
+
+    var storageGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val storageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        storageGranted = granted
+    }
 
     LaunchedEffect(sessionId) {
         sessionTitle = container.repository.getSession(sessionId)?.title ?: "Scan"
@@ -136,6 +153,10 @@ fun ExportScreen(
             Spacer(Modifier.height(4.dp))
             Button(
                 onClick = {
+                    if (!storageGranted) {
+                        storageLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                        return@Button
+                    }
                     scope.launch {
                         exporting = true
                         resultMessage = null
