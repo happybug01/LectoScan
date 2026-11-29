@@ -29,8 +29,8 @@ class ImageProcessorTest {
     }
 
     private fun boxBlur(src: Bitmap, factor: Int): Bitmap {
-        val w = src.width / factor * factor
-        val h = src.height / factor * factor
+        val w = src.width / factor
+        val h = src.height / factor
         val srcPx = IntArray(src.width * src.height)
         src.getPixels(srcPx, 0, src.width, 0, 0, src.width, src.height)
         val out = IntArray(w * h)
@@ -39,7 +39,7 @@ class ImageProcessorTest {
                 var sum = 0
                 for (dy in 0 until factor) {
                     for (dx in 0 until factor) {
-                        sum += srcPx[(y + dy) * src.width + (x + dx)] and 0xFF
+                        sum += srcPx[(y * factor + dy) * src.width + (x * factor + dx)] and 0xFF
                     }
                 }
                 val v = sum / (factor * factor)

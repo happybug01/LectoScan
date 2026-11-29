@@ -114,6 +114,11 @@ object Exporters {
             val allLines = blocks.flatMap { it.lines }.sortedWith(
                 compareBy({ it.rect.top }, { it.rect.left })
             )
+            if (allLines.isEmpty() && page.text.isNotBlank()) {
+                TextCleaner.clean(page.text).lines().forEach { line ->
+                    if (line.isNotBlank()) body.append(paragraphXml(line, 0L, 24))
+                }
+            }
             var prevBottom = -1
             for (line in allLines) {
                 val text = TextCleaner.clean(line.text)
