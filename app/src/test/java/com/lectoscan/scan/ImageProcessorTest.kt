@@ -28,21 +28,27 @@ class ImageProcessorTest {
         return bmp
     }
 
-    private fun boxBlur(src: Bitmap, factor: Int): Bitmap {
-        val w = src.width / factor
-        val h = src.height / factor
-        val srcPx = IntArray(src.width * src.height)
-        src.getPixels(srcPx, 0, src.width, 0, 0, src.width, src.height)
+    private fun boxBlurSameSize(src: Bitmap, radius: Int): Bitmap {
+        val w = src.width
+        val h = src.height
+        val srcPx = IntArray(w * h)
+        src.getPixels(srcPx, 0, w, 0, 0, w, h)
         val out = IntArray(w * h)
         for (y in 0 until h) {
             for (x in 0 until w) {
                 var sum = 0
-                for (dy in 0 until factor) {
-                    for (dx in 0 until factor) {
-                        sum += srcPx[(y * factor + dy) * src.width + (x * factor + dx)] and 0xFF
+                var count = 0
+                for (dy in -radius..radius) {
+                    for (dx in -radius..radius) {
+                        val yy = y + dy
+                        val xx = x + dx
+                        if (yy in 0 until h && xx in 0 until w) {
+                            sum += srcPx[yy * w + xx] and 0xFF
+                            count++
+                        }
                     }
                 }
-                val v = sum / (factor * factor)
+                val v = sum / count
                 out[y * w + x] = Color.rgb(v, v, v)
             }
         }
@@ -54,8 +60,10 @@ class ImageProcessorTest {
     @Test
     fun blurScoreIsHigherOnSharpImageThanOnBlurredOne() {
         val sharp = pageBitmap(200, 200, Rect(20, 20, 180, 180))
-        val blurred = boxBlur(sharp, 4)
-        assertTrue(ImageProcessor.blurScore(sharp) > ImageProcessor.blurScore(blurred))
+        val blurred = boxBlurSameSize(sharp, 3)
+        val sharpScore = ImageProcessor.blurScore(sharp)
+        val blurredScore = ImageProcessor.blurScore(blurred)
+        assertTrue("sharp=$sharpScore blurred=$blurredScore", sharpScore > blurredScore)
     }
 
     @Test
