@@ -42,6 +42,10 @@ gradle wrapper        # à faire une seule fois si gradle-wrapper.jar manque
 
 Ouvrir simplement le dossier dans Android Studio fonctionne aussi (Gradle 8.7, AGP 8.5.2, Kotlin 2.0.21, `compileSdk 34`, `minSdk 26`).
 
+## APK prêt à l'emploi
+
+Les APK compilés par la CI sont dans le dépôt : [`apk/app-debug.apk`](apk/app-debug.apk) (installable directement, Android 8.0+) et [`apk/app-release-unsigned.apk`](apk/app-release-unsigned.apk) (à signer pour diffusion).
+
 ## CI / APK compilé automatiquement
 
 Un workflow GitHub Actions (`.github/workflows/build-apk.yml`) tourne à chaque push/PR :
