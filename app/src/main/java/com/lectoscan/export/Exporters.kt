@@ -21,11 +21,11 @@ import kotlin.math.min
 
 object Exporters {
 
-    /** TXT : texte nettoyé page par page, séparateur de page = saut de page (\f). */
+    /** TXT : texte nettoyé page par page, séparateur de page = saut de page (\u000C). */
     fun exportTxt(pages: List<ScannedPage>, out: OutputStream) {
         out.bufferedWriter().use { w ->
             pages.forEachIndexed { i, page ->
-                if (i > 0) w.write("\n\f\n")
+                if (i > 0) w.write("\n\u000C\n")
                 w.write(TextCleaner.clean(page.text))
                 w.write("\n")
             }

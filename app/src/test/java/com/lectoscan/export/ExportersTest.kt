@@ -35,7 +35,7 @@ class ExportersTest {
         Exporters.exportTxt(listOf(page(0, "Bon-\njour  le   monde"), page(1, "Page deux")), out)
         val s = out.toString(Charsets.UTF_8)
         assertTrue(s.contains("Bonjour le monde"))
-        assertTrue(s.contains("\f"))
+        assertTrue(s.contains("\u000C"))
         assertTrue(s.contains("Page deux"))
     }
 
