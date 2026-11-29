@@ -25,9 +25,9 @@ interface SessionDao {
     @Query("UPDATE sessions SET updatedAt = :now WHERE id = :id")
     suspend fun touch(id: String, now: Long)
 
-    @Query("SELECT * FROM sessions WHERE status = 'TRASHED' AND (trashedAt ?: 0) < :before")
+    @Query("SELECT * FROM sessions WHERE status = 'TRASHED' AND COALESCE(trashedAt, 0) < :before")
     suspend fun getTrashedBefore(before: Long): List<ScanSession>
 
-    @Query("DELETE FROM sessions WHERE status = 'TRASHED' AND (trashedAt ?: 0) < :before")
+    @Query("DELETE FROM sessions WHERE status = 'TRASHED' AND COALESCE(trashedAt, 0) < :before")
     suspend fun deleteTrashedBefore(before: Long)
 }
