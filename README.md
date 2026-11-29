@@ -42,6 +42,15 @@ gradle wrapper        # à faire une seule fois si gradle-wrapper.jar manque
 
 Ouvrir simplement le dossier dans Android Studio fonctionne aussi (Gradle 8.7, AGP 8.5.2, Kotlin 2.0.21, `compileSdk 34`, `minSdk 26`).
 
+## CI / APK compilé automatiquement
+
+Un workflow GitHub Actions (`.github/workflows/build-apk.yml`) tourne à chaque push/PR :
+- exécute les **tests unitaires** (`./gradlew testDebugUnitTest`) ;
+- compile **l'APK debug et l'APK release (non signé)** ;
+- publie les APK en **artefact** téléchargeable (onglet *Actions* → run → *lectoscan-apk*) et le rapport de tests (*unit-test-report*).
+
+Lien direct du dernier run : onglet [Actions](https://github.com/voiture2307/LectoScan/actions/workflows/build-apk.yml) du dépôt.
+
 ## Tests
 
 Suite de tests unitaires (JUnit 4 + Robolectric pour `Bitmap`/`Rect`) couvrant le nettoyage du texte, le contrôle qualité OCR, la détection de double page, le aller-retour JSON des blocs, le prétraitement d'image (flou, contraste, seuillage, recadrage) et les exporteurs TXT/DOCX :
