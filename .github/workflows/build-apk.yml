@@ -78,6 +78,7 @@ jobs:
 
       - name: Publier les APK frais dans le dépôt (apk/) — maj auto à chaque build
         if: github.event_name == 'push'
+        continue-on-error: true
         run: |
           mkdir -p apk
           cp app/build/outputs/apk/debug/app-debug.apk apk/app-debug.apk
@@ -86,7 +87,7 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add apk/
           git commit -m "chore: APK auto build (run ${{ github.run_id }}) [skip ci]" || echo "APK identiques, rien à commit"
-          git push origin "HEAD:${{ github.ref_name }}"
+          git push origin "HEAD:${{ github.ref_name }}" || echo "::warning::push APK auto échoué (droits ?) — les APK restent disponibles en artefact de run"
 
       - name: Upload unit test report
         if: always()
