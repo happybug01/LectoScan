@@ -62,7 +62,7 @@ Un workflow GitHub Actions (`.github/workflows/build-apk.yml`) tourne à chaque 
 - compile **l'APK debug et l'APK release (non signé)** ;
 - publie les APK en **artefact** téléchargeable (onglet *Actions* → run → *lectoscan-apk*) et le rapport de tests (*unit-test-report*).
 
-Lien direct du dernier run : onglet [Actions](https://github.com/voiture2307/LectoScan/actions/workflows/build-apk.yml) du dépôt.
+Lien direct du dernier run : onglet [Actions](https://github.com/happybug01/LectoScan/actions/workflows/build-apk.yml) du dépôt.
 
 ## Tests
 

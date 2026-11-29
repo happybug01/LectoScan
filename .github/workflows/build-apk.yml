@@ -1,5 +1,8 @@
 name: Build APK + tests
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [main, vibe/lectoscan-60b6df]
@@ -64,7 +67,7 @@ jobs:
       - name: Build release APK (unsigned)
         run: ./gradlew assembleRelease
 
-      - name: Upload APKs
+      - name: Upload APKs (artefact)
         uses: actions/upload-artifact@v4
         with:
           name: lectoscan-apk
@@ -72,6 +75,18 @@ jobs:
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/release/app-release-unsigned.apk
           retention-days: 30
+
+      - name: Publier les APK frais dans le dépôt (apk/) — maj auto à chaque build
+        if: github.event_name == 'push'
+        run: |
+          mkdir -p apk
+          cp app/build/outputs/apk/debug/app-debug.apk apk/app-debug.apk
+          cp app/build/outputs/apk/release/app-release-unsigned.apk apk/app-release-unsigned.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add apk/
+          git commit -m "chore: APK auto build (run ${{ github.run_id }}) [skip ci]" || echo "APK identiques, rien à commit"
+          git push origin "HEAD:${{ github.ref_name }}"
 
       - name: Upload unit test report
         if: always()
