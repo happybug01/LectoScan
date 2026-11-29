@@ -2,6 +2,7 @@ name: Build APK + tests
 
 permissions:
   contents: write
+  pull-requests: write
 
 on:
   push:
@@ -60,6 +61,16 @@ jobs:
 
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest
+
+      - name: Diagnostic — commenter la PR avec le log si les tests échouent
+        if: failure() && github.event_name == 'pull_request'
+        run: |
+          ./gradlew testDebugUnitTest > /tmp/test.log 2>&1 || true
+          mkdir -p /tmp/diag
+          { echo '### Échec CI — extrait du log des tests'; echo '```'; grep -E "e: |FAILED|error:|What went wrong|Execution failed|tests completed" /tmp/test.log | head -60; echo '```'; } > /tmp/diag/comment.md
+          gh pr comment ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --body-file /tmp/diag/comment.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build debug APK
         run: ./gradlew assembleDebug
