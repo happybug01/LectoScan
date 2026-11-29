@@ -65,13 +65,17 @@ object Exporters {
                 val dy = (pageH - dh) / 2f
                 canvas.drawBitmap(clean, null, RectF(dx, dy, dx + dw, dy + dh), imgPaint)
 
+                // Les blocs OCR sont exprimés dans le repère de l'image sauvegardée (src) :
+                // on les projette dans le repère de l'image dessinée (clean redimensionnée).
+                val kx = dw / src.width.toFloat()
+                val ky = dh / src.height.toFloat()
                 val blocks = runCatching { TextBlockModel.listFromJson(page.blocksJson) }.getOrElse { emptyList() }
                 blocks.forEach { block ->
                     block.lines.forEach { line ->
-                        val textSize = (line.rect.height() * scale * 0.8f).coerceIn(5f, 48f)
+                        val textSize = (line.rect.height() * ky * 0.8f).coerceIn(5f, 48f)
                         textPaint.textSize = textSize
-                        val x = dx + line.rect.left * scale
-                        val baseline = dy + (line.rect.top * scale) + textSize * 0.9f
+                        val x = dx + line.rect.left * kx
+                        val baseline = dy + (line.rect.top * ky) + textSize * 0.9f
                         canvas.drawText(line.text, x, baseline, textPaint)
                     }
                 }
