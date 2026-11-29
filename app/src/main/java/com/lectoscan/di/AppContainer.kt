@@ -15,5 +15,5 @@ class AppContainer(context: Context) {
 
     val repository: SessionRepository = SessionRepository(database, context.applicationContext.filesDir)
 
-    val ocrEngine: OcrEngine = OcrEngine()
+    val ocrEngine: OcrEngine by lazy { OcrEngine() }
 }
