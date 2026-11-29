@@ -42,6 +42,15 @@ gradle wrapper        # à faire une seule fois si gradle-wrapper.jar manque
 
 Ouvrir simplement le dossier dans Android Studio fonctionne aussi (Gradle 8.7, AGP 8.5.2, Kotlin 2.0.21, `compileSdk 34`, `minSdk 26`).
 
+## Compatibilité
+
+**Android 9 (API 28) jusqu'au dernier Android.** `minSdk = 28` dans `app/build.gradle.kts` ; `targetSdk = 34` fonctionne tel quel sur les Android récents (rétro-compatibilité assurée par le système).
+
+Cette compatibilité est **protégée automatiquement pour toutes les futures versions de l'app** :
+- la CI échoue si `minSdk` descend sous 28 (garde-fou `minSdk >= 28`) ;
+- la CI fait tourner `./gradlew :app:lintDebug` avec `checkOnly("NewApi", "InlinedApi")` : toute utilisation d'une API supérieure à 28 sans garde `Build.VERSION.SDK_INT` fait échouer le build ;
+- les accès stockage sont déjà bifurqués : MediaStore `Downloads` (API 29+) avec `IS_PENDING`, sinon `MediaStore.Files` + `WRITE_EXTERNAL_STORAGE` (Android 9 uniquement, `maxSdkVersion="28"`).
+
 ## APK prêt à l'emploi
 
 Les APK compilés par la CI sont dans le dépôt : [`apk/app-debug.apk`](apk/app-debug.apk) (installable directement, Android 8.0+) et [`apk/app-release-unsigned.apk`](apk/app-release-unsigned.apk) (à signer pour diffusion).

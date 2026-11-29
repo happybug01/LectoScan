@@ -11,7 +11,8 @@ android {
 
     defaultConfig {
         applicationId = "com.lectoscan"
-        minSdk = 26
+        // Plancher de compatibilité : Android 9 (API 28). Ne jamais descendre sous 28.
+        minSdk = 28
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
@@ -39,6 +40,12 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+    }
+    lint {
+        // Garde-fou CI : le build échoue si une API > minSdk (28) est utilisée sans garde
+        // Build.VERSION.SDK_INT. Protège la compatibilité Android 9 pour les futures versions.
+        abortOnError = true
+        checkOnly("NewApi", "InlinedApi")
     }
 }
 

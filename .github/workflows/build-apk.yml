@@ -43,6 +43,18 @@ jobs:
           key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: ${{ runner.os }}-gradle-
 
+      - name: Garde-fou compatibilité — minSdk doit rester >= 28 (Android 9)
+        run: |
+          MIN=$(grep -oP 'minSdk\s*=\s*\K\d+' app/build.gradle.kts | head -1)
+          echo "minSdk détecté = $MIN"
+          if [ -z "$MIN" ] || [ "$MIN" -lt 28 ]; then
+            echo "::error::minSdk=$MIN est interdit : l'app doit supporter Android 9 (API 28) minimum"
+            exit 1
+          fi
+
+      - name: Lint compatibilité (NewApi / InlinedApi — échoue si API > 28 sans garde)
+        run: ./gradlew :app:lintDebug
+
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest
 
