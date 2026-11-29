@@ -185,17 +185,25 @@ object ImageProcessor {
         return lap.sumOf { (it - mean) * (it - mean) } / lap.size
     }
 
-    /** Rectangle du contenu (pixels sombres) pour recadrer automatiquement la photo. */
+    /**
+     * Rectangle du contenu pour le recadrage automatique : on seuille la photo de façon
+     * adaptative (robuste aux ombres et aux scènes sombres), puis on prend la boîte
+     * englobante de l'encre. Si la scène est globalement sombre, on inverse la logique.
+     * Retourne le rectangle plein si aucun contenu crédible n'est trouvé.
+     */
     fun contentRect(src: Bitmap): Rect {
         val small = downscale(src, 400)
-        val gray = grayscale(small)
-        val (px, w) = pixels(gray)
+        val bin = adaptiveThreshold(small)
+        val (px, w) = pixels(bin)
         val h = small.height
+        var darkCount = 0
+        for (v in px) if ((v and 0xFF) == 0) darkCount++
+        val contentIsInk = darkCount.toFloat() / px.size <= 0.5f
         var minX = w; var minY = h; var maxX = -1; var maxY = -1
         for (y in 0 until h) {
             for (x in 0 until w) {
-                val l = px[y * w + x] and 0xFF
-                if (l < 110) {
+                val isContent = (px[y * w + x] and 0xFF) == if (contentIsInk) 0 else 255
+                if (isContent) {
                     if (x < minX) minX = x
                     if (x > maxX) maxX = x
                     if (y < minY) minY = y
@@ -204,6 +212,9 @@ object ImageProcessor {
             }
         }
         if (maxX < 0) return Rect(0, 0, src.width, src.height)
+        val bw = maxX - minX + 1
+        val bh = maxY - minY + 1
+        if (bw < w * 0.1 || bh < h * 0.1) return Rect(0, 0, src.width, src.height)
         val scaleX = src.width.toFloat() / w
         val scaleY = src.height.toFloat() / h
         val marginX = (w * 0.03f * scaleX).toInt()
@@ -226,6 +237,7 @@ object ImageProcessor {
     fun autoCrop(src: Bitmap): Bitmap {
         val r = contentRect(src)
         if (r.width() >= src.width && r.height() >= src.height) return src
+        if (r.width() < src.width * 0.2 || r.height() < src.height * 0.2) return src
         return Bitmap.createBitmap(src, r.left, r.top, r.width(), r.height())
     }
 }

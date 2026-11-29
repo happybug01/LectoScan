@@ -17,6 +17,7 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,12 +29,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -42,8 +45,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -67,11 +73,11 @@ import androidx.navigation.NavController
 import com.google.android.gms.tasks.Tasks
 import com.lectoscan.data.PageSide
 import com.lectoscan.data.ScanMode
+import com.lectoscan.data.ScanSession
 import com.lectoscan.di.AppContainer
 import com.lectoscan.scan.ImageProcessor
 import com.lectoscan.scan.OcrResult
-import com.lectoscan.scan.QualityChecker
-import com.lectoscan.scan.QualityReport
+import com.lectoscan.scan.ScanPipeline
 import com.lectoscan.scan.SpreadDetector
 import com.lectoscan.scan.TextBlockModel
 import java.util.concurrent.Executors
@@ -89,13 +95,7 @@ private enum class ScanState { SEARCHING, CAPTURING, SAVED, QUALITY_LOW, ERROR }
 
 private data class FrameSignal(val result: OcrResult?, val blur: Double)
 
-private data class PageDraft(
-    val side: PageSide,
-    val bitmap: Bitmap,
-    val result: OcrResult,
-    val blur: Double,
-    val quality: QualityReport,
-)
+private data class PageDraft(val side: PageSide, val analysis: ScanPipeline.PageAnalysis)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,7 +108,7 @@ fun CameraScanScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
 
-    var session by remember { mutableStateOf<com.lectoscan.data.ScanSession?>(null) }
+    var session by remember { mutableStateOf<ScanSession?>(null) }
     LaunchedEffect(sessionId) {
         session = container.repository.getSession(sessionId)
     }
@@ -159,29 +159,21 @@ fun CameraScanScreen(
                             val small = ImageProcessor.downscale(rotated, 640)
                             if (small !== rotated) rotated.recycle()
                             val blur = ImageProcessor.blurScore(small)
-                            val result = try {
-                                val task = container.ocrEngine.recognizeTask(small)
-                                val text = Tasks.await(task, 3, TimeUnit.SECONDS)
-                                OcrResult(
-                                    text.text,
-                                    runCatching {
-                                        text.textBlocks.map { b ->
-                                            TextBlockModel(
-                                                b.boundingBox ?: android.graphics.Rect(),
-                                                b.text,
-                                                b.lines.map { l ->
-                                                    com.lectoscan.scan.LineModel(
-                                                        l.boundingBox ?: android.graphics.Rect(),
-                                                        l.text
-                                                    )
-                                                }
-                                            )
-                                        }
-                                    }.getOrElse { emptyList() },
-                                    text.text.length
-                                )
+                            var result = try {
+                                Tasks.await(container.ocrEngine.recognizeTask(small), 3, TimeUnit.SECONDS)
+                                    .let { container.ocrEngine.toResult(it) }
                             } catch (e: Exception) {
                                 null
+                            }
+                            if ((result?.charCount ?: 0) < 15) {
+                                try {
+                                    val bin = ImageProcessor.cleanDocument(small)
+                                    val r2 = Tasks.await(container.ocrEngine.recognizeTask(bin), 3, TimeUnit.SECONDS)
+                                        .let { container.ocrEngine.toResult(it) }
+                                    if (r2.charCount > (result?.charCount ?: 0)) result = r2
+                                } catch (e: Exception) {
+                                    // on garde le résultat couleur
+                                }
                             }
                             frameSignal.value = FrameSignal(result, blur)
                         } catch (e: Exception) {
@@ -227,12 +219,12 @@ fun CameraScanScreen(
                 container.repository.savePage(
                     sessionId = sessionId,
                     side = draft.side,
-                    bitmap = draft.bitmap,
-                    text = draft.result.text,
-                    blocksJson = TextBlockModel.listToJson(draft.result.blocks),
-                    charCount = draft.result.charCount,
-                    blurScore = draft.blur,
-                    qualityOk = draft.quality.ok
+                    bitmap = draft.analysis.bitmap,
+                    text = draft.analysis.result.text,
+                    blocksJson = TextBlockModel.listToJson(draft.analysis.result.blocks),
+                    charCount = draft.analysis.result.charCount,
+                    blurScore = draft.analysis.blur,
+                    qualityOk = draft.analysis.quality.ok
                 )
             }
             pageCount = container.repository.pageCount(sessionId)
@@ -274,29 +266,24 @@ fun CameraScanScreen(
         proxy.close()
 
         val drafts = withContext(Dispatchers.Default) {
-            val enhanced = ImageProcessor.enhanceForOcr(raw)
-            val cropped = ImageProcessor.autoCrop(enhanced)
-            val blur = ImageProcessor.blurScore(cropped)
-            val result = container.ocrEngine.recognize(cropped)
-            val quality = QualityChecker.evaluate(result, blur)
-
+            val analysis = ScanPipeline.analyze(container.ocrEngine, raw)
             val drafts = mutableListOf<PageDraft>()
-            if (session?.mode == ScanMode.BOOK && SpreadDetector.isSpread(result.blocks, cropped.width)) {
-                val gutter = SpreadDetector.findGutterX(result.blocks, cropped.width)!!
-                val (leftBmp, rightBmp) = SpreadDetector.splitAt(cropped, gutter)
-                val leftResult = container.ocrEngine.recognize(leftBmp)
-                val rightResult = container.ocrEngine.recognize(rightBmp)
-                val leftBlur = ImageProcessor.blurScore(leftBmp)
-                val rightBlur = ImageProcessor.blurScore(rightBmp)
-                drafts += PageDraft(PageSide.LEFT, leftBmp, leftResult, leftBlur, QualityChecker.evaluate(leftResult, leftBlur))
-                drafts += PageDraft(PageSide.RIGHT, rightBmp, rightResult, rightBlur, QualityChecker.evaluate(rightResult, rightBlur))
+            if (session?.mode == ScanMode.BOOK &&
+                SpreadDetector.isSpread(analysis.result.blocks, analysis.bitmap.width)
+            ) {
+                val gutter = SpreadDetector.findGutterX(analysis.result.blocks, analysis.bitmap.width)!!
+                val (leftBmp, rightBmp) = SpreadDetector.splitAt(analysis.bitmap, gutter)
+                val left = ScanPipeline.analyze(container.ocrEngine, leftBmp)
+                val right = ScanPipeline.analyze(container.ocrEngine, rightBmp)
+                drafts += PageDraft(PageSide.LEFT, left)
+                drafts += PageDraft(PageSide.RIGHT, right)
             } else {
-                drafts += PageDraft(PageSide.SINGLE, cropped, result, blur, quality)
+                drafts += PageDraft(PageSide.SINGLE, analysis)
             }
             drafts
         }
 
-        if (drafts.all { it.quality.ok }) {
+        if (drafts.all { it.analysis.quality.ok }) {
             saveDrafts(drafts)
         } else {
             pendingDrafts = drafts
@@ -312,11 +299,11 @@ fun CameraScanScreen(
             detectedChars = signal.result?.charCount ?: 0
             if (scanState != ScanState.SEARCHING) return@collect
             val res = signal.result
-            if (res != null && res.charCount >= 15 && res.blocks.size >= 2 && signal.blur >= 35.0) {
+            if (res != null && res.charCount >= 15 && res.blocks.size >= 2 && signal.blur >= 45.0) {
                 val diff = if (lastChars < 0) Int.MAX_VALUE else abs(res.charCount - lastChars)
                 stableCount = if (diff <= max(5, lastChars / 8)) stableCount + 1 else 0
                 lastChars = res.charCount
-                if (stableCount >= 2) {
+                if (stableCount >= 3) {
                     stableCount = 0
                     scope.launch { captureOnce() }
                 }
@@ -326,6 +313,8 @@ fun CameraScanScreen(
             }
         }
     }
+
+    val isBook = session?.mode == ScanMode.BOOK
 
     Scaffold(
         topBar = {
@@ -337,7 +326,15 @@ fun CameraScanScreen(
                     }
                 },
                 actions = {
-                    Text("$pageCount page(s)", modifier = Modifier.padding(end = 8.dp))
+                    SuggestionChip(
+                        onClick = {},
+                        label = { Text("$pageCount page(s)") },
+                        icon = { Icon(Icons.Default.DocumentScanner, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        colors = SuggestionChipDefaults.suggestionChipColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer
+                        )
+                    )
+                    Spacer(Modifier.width(4.dp))
                     IconButton(onClick = { showFinishDialog = true }) {
                         Icon(Icons.Default.Stop, contentDescription = "Terminer le scan")
                     }
@@ -355,12 +352,33 @@ fun CameraScanScreen(
                     factory = { previewView },
                     modifier = Modifier.fillMaxSize()
                 )
-                Box(
+                CornerFrame(modifier = Modifier.fillMaxSize().padding(28.dp))
+                Column(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(28.dp)
-                        .border(2.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
-                )
+                        .align(Alignment.TopCenter)
+                        .padding(top = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    SuggestionChip(
+                        onClick = {},
+                        label = {
+                            Text(
+                                if (isBook) "Cadrez la double page du livre" else "Cadrez la page du document",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        },
+                        colors = SuggestionChipDefaults.suggestionChipColors(
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+                        )
+                    )
+                    if (scanState == ScanState.SEARCHING) {
+                        Spacer(Modifier.height(8.dp))
+                        LinearProgressIndicator(
+                            modifier = Modifier.width(180.dp),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
             } else {
                 Column(
                     modifier = Modifier.fillMaxSize(),
@@ -385,26 +403,27 @@ fun CameraScanScreen(
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = when (scanState) {
-                            ScanState.SAVED -> Color(0xFF1B5E20)
+                            ScanState.SAVED -> Color(0xFF2E7D32)
                             ScanState.ERROR -> MaterialTheme.colorScheme.error
-                            else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                            else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
                         }
                     ),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (scanState == ScanState.SAVED) {
                             Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White)
+                            Spacer(Modifier.width(8.dp))
                         }
-                        Spacer(Modifier.padding(4.dp))
                         val base = when (scanState) {
-                            ScanState.SEARCHING -> if (session?.mode == ScanMode.BOOK) {
-                                "Cadrez la double page du livre — la photo se prend toute seule"
+                            ScanState.SEARCHING -> if (isBook) {
+                                "Photo automatique dès que la double page est nette"
                             } else {
-                                "Cadrez la page — la photo se prend toute seule"
+                                "Photo automatique dès que la page est nette"
                             }
                             ScanState.CAPTURING -> statusMessage.ifEmpty { "Analyse de la page…" }
                             ScanState.SAVED -> statusMessage
@@ -422,20 +441,33 @@ fun CameraScanScreen(
                                 Text(
                                     "Texte détecté : $detectedChars caractères",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = if (scanState == ScanState.SAVED) Color.White.copy(alpha = 0.8f)
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = { scope.launch { captureOnce() } },
-                    enabled = hasPermission && scanState != ScanState.CAPTURING,
-                    shape = CircleShape,
-                    modifier = Modifier.size(72.dp)
+                Spacer(Modifier.height(16.dp))
+                Box(
+                    modifier = Modifier
+                        .size(84.dp)
+                        .border(4.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                        .padding(4.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.CameraAlt, contentDescription = "Prendre la photo", modifier = Modifier.size(32.dp))
+                    Button(
+                        onClick = { scope.launch { captureOnce() } },
+                        enabled = hasPermission && scanState != ScanState.CAPTURING,
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        Icon(
+                            Icons.Default.CameraAlt,
+                            contentDescription = "Prendre la photo",
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
                 }
             }
         }
@@ -443,7 +475,7 @@ fun CameraScanScreen(
 
     val pending = pendingDrafts
     if (scanState == ScanState.QUALITY_LOW && pending != null) {
-        val messages = pending.flatMap { it.quality.messages }.distinct()
+        val messages = pending.flatMap { it.analysis.quality.messages }.distinct()
         AlertDialog(
             onDismissRequest = {
                 pendingDrafts = null
@@ -493,6 +525,31 @@ fun CameraScanScreen(
                 TextButton(onClick = { showFinishDialog = false }) { Text("Continuer le scan") }
             }
         )
+    }
+}
+
+@Composable
+private fun CornerFrame(modifier: Modifier = Modifier) {
+    val color = Color.White.copy(alpha = 0.85f)
+    val arm = 36.dp
+    val thickness = 3.dp
+    Box(modifier = modifier) {
+        Box(Modifier.align(Alignment.TopStart)) {
+            Box(Modifier.align(Alignment.TopStart).width(arm).height(thickness).background(color))
+            Box(Modifier.align(Alignment.TopStart).width(thickness).height(arm).background(color))
+        }
+        Box(Modifier.align(Alignment.TopEnd)) {
+            Box(Modifier.align(Alignment.TopEnd).width(arm).height(thickness).background(color))
+            Box(Modifier.align(Alignment.TopEnd).width(thickness).height(arm).background(color))
+        }
+        Box(Modifier.align(Alignment.BottomStart)) {
+            Box(Modifier.align(Alignment.BottomStart).width(arm).height(thickness).background(color))
+            Box(Modifier.align(Alignment.BottomStart).width(thickness).height(arm).background(color))
+        }
+        Box(Modifier.align(Alignment.BottomEnd)) {
+            Box(Modifier.align(Alignment.BottomEnd).width(arm).height(thickness).background(color))
+            Box(Modifier.align(Alignment.BottomEnd).width(thickness).height(arm).background(color))
+        }
     }
 }
 

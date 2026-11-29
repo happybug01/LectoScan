@@ -42,6 +42,15 @@ gradle wrapper        # à faire une seule fois si gradle-wrapper.jar manque
 
 Ouvrir simplement le dossier dans Android Studio fonctionne aussi (Gradle 8.7, AGP 8.5.2, Kotlin 2.0.21, `compileSdk 34`, `minSdk 26`).
 
+## Tests
+
+Suite de tests unitaires (JUnit 4 + Robolectric pour `Bitmap`/`Rect`) couvrant le nettoyage du texte, le contrôle qualité OCR, la détection de double page, le aller-retour JSON des blocs, le prétraitement d'image (flou, contraste, seuillage, recadrage) et les exporteurs TXT/DOCX :
+
+```bash
+./gradlew testDebugUnitTest
+# rapport : app/build/reports/tests/testDebugUnitTest/index.html
+```
+
 ## Structure
 
 ```

@@ -26,13 +26,19 @@ class OcrEngine {
     suspend fun recognize(bitmap: Bitmap): OcrResult = suspendCancellableCoroutine { cont ->
         recognizeTask(bitmap)
             .addOnSuccessListener { visionText ->
-                val blocks = mapBlocks(visionText)
-                cont.resume(OcrResult(visionText.text, blocks, visionText.text.length))
+                cont.resume(toResult(visionText))
             }
             .addOnFailureListener { e ->
                 cont.resumeWithException(e)
             }
     }
+
+    /** Convertit un résultat ML Kit en modèle interne (réutilisable hors coroutine). */
+    fun toResult(visionText: Text): OcrResult = OcrResult(
+        visionText.text,
+        mapBlocks(visionText),
+        visionText.text.length
+    )
 
     private fun mapBlocks(visionText: Text): List<TextBlockModel> =
         visionText.textBlocks.map { block ->
