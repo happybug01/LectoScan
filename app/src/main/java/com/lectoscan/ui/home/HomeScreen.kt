@@ -1,0 +1,225 @@
+package com.lectoscan.ui.home
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
+import com.lectoscan.data.ScanMode
+import com.lectoscan.data.ScanSession
+import com.lectoscan.data.SessionStatus
+import com.lectoscan.di.AppContainer
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(container: AppContainer, navController: NavController) {
+    val sessions by container.repository.sessions.collectAsStateWithLifecycle(initialValue = emptyList())
+    var showNewDialog by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("LectoScan") },
+                actions = {
+                    IconButton(onClick = { navController.navigate("trash") }) {
+                        Icon(Icons.Default.Delete, contentDescription = "Corbeille")
+                    }
+                }
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = { showNewDialog = true }) {
+                Icon(Icons.Default.Add, contentDescription = "Nouveau scan")
+            }
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(16.dp)
+        ) {
+            Text(
+                text = "Scannez, lisez, exportez — le texte propre, pas la photo.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(12.dp))
+            if (sessions.isEmpty()) {
+                Text(
+                    text = "Aucun scan pour le moment. Appuyez sur + pour scanner un livre ou un document.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(sessions, key = { it.id }) { session ->
+                    SessionCard(
+                        session = session,
+                        container = container,
+                        onResume = { navController.navigate("camera/${session.id}") },
+                        onExport = { navController.navigate("export/${session.id}") },
+                        onComplete = { scope.launch { container.repository.completeSession(session.id) } },
+                        onCancel = { scope.launch { container.repository.moveToTrash(session.id) } }
+                    )
+                }
+            }
+        }
+    }
+
+    if (showNewDialog) {
+        NewScanDialog(
+            onDismiss = { showNewDialog = false },
+            onChoose = { mode ->
+                showNewDialog = false
+                scope.launch {
+                    val date = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date())
+                    val title = when (mode) {
+                        ScanMode.BOOK -> "Livre du $date"
+                        ScanMode.DOCUMENT -> "Document du $date"
+                    }
+                    val session = container.repository.createSession(title, mode)
+                    navController.navigate("camera/${session.id}")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SessionCard(
+    session: ScanSession,
+    container: AppContainer,
+    onResume: () -> Unit,
+    onExport: () -> Unit,
+    onComplete: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val pages by container.repository.observePages(session.id)
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val date = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+        .format(Date(session.updatedAt))
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = if (session.status == SessionStatus.DONE)
+                MaterialTheme.colorScheme.surfaceVariant
+            else MaterialTheme.colorScheme.surface
+        )
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = if (session.mode == ScanMode.BOOK) Icons.Default.Book else Icons.Default.Description,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.padding(4.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(session.title, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "${if (session.mode == ScanMode.BOOK) "Livre — double page" else "Document — page simple"} · ${pages.size} page(s) · modif. $date",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (session.status == SessionStatus.DONE) {
+                    Text("Terminé", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (session.status == SessionStatus.ACTIVE) {
+                    OutlinedButton(onClick = onResume) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = null)
+                        Spacer(Modifier.padding(2.dp))
+                        Text(if (pages.isEmpty()) "Commencer" else "Reprendre (${pages.size})")
+                    }
+                    TextButton(onClick = onComplete) {
+                        Icon(Icons.Default.Stop, contentDescription = null)
+                        Spacer(Modifier.padding(2.dp))
+                        Text("Terminer")
+                    }
+                }
+                OutlinedButton(onClick = onExport, enabled = pages.isNotEmpty()) {
+                    Icon(Icons.Default.Download, contentDescription = null)
+                    Spacer(Modifier.padding(2.dp))
+                    Text("Exporter")
+                }
+                TextButton(onClick = onCancel) { Text("Annuler") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NewScanDialog(
+    onDismiss: () -> Unit,
+    onChoose: (ScanMode) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Nouveau scan") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Que voulez-vous scanner ?")
+                OutlinedButton(onClick = { onChoose(ScanMode.BOOK) }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Book, contentDescription = null)
+                    Spacer(Modifier.padding(4.dp))
+                    Text("Un livre — je photographie les 2 pages en même temps")
+                }
+                OutlinedButton(onClick = { onChoose(ScanMode.DOCUMENT) }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Description, contentDescription = null)
+                    Spacer(Modifier.padding(4.dp))
+                    Text("Un document — une page à la fois")
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Fermer") }
+        }
+    )
+}
