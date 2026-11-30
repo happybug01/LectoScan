@@ -22,7 +22,8 @@ documents and hands it back to you clean and editable.
   off. Cancel = trash restorable for 7 days.
 • Export your choice: TXT (clean text), PDF (layout identical to the sheet, images
   and tables in place) or DOCX (Word, editable text).
-• 100% offline, no data sent anywhere, no account required.
+• 100% offline, no data sent anywhere, no account required
+  (the optional update check only contacts GitHub).
 
 Compatible with Android 9 and up.
 ```

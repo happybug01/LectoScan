@@ -23,7 +23,8 @@ documents et vous le rend propre, prêt à modifier.
   où vous en étiez. Annulation = corbeille restaurable 7 jours.
 • Export au choix : TXT (texte propre), PDF (mise en page identique à la feuille,
   images et tableaux à leur place) ou DOCX (Word, texte éditable).
-• 100 % hors-ligne, aucune donnée envoyée nulle part, aucun compte requis.
+• 100 % hors-ligne, aucune donnée envoyée nulle part, aucun compte requis
+  (la vérification de mise à jour, sur demande, contacte uniquement GitHub).
 
 Compatible Android 9 et plus.
 ```

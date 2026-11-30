@@ -19,16 +19,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -40,6 +44,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -81,7 +86,12 @@ fun HomeScreen(container: AppContainer, navController: NavController) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("LectoScan") },
+                title = { Text("LectoScan", style = MaterialTheme.typography.titleLarge) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    titleContentColor = Color.White,
+                    actionIconContentColor = Color.White
+                ),
                 actions = {
                     IconButton(onClick = { navController.navigate("trash") }) {
                         Icon(Icons.Default.Delete, contentDescription = "Corbeille")
@@ -104,36 +114,75 @@ fun HomeScreen(container: AppContainer, navController: NavController) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(24.dp))
                     .background(
-                        Brush.verticalGradient(
-                            listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary)
+                        Brush.horizontalGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primary,
+                                MaterialTheme.colorScheme.secondary,
+                                MaterialTheme.colorScheme.tertiary
+                            )
                         )
                     )
-                    .padding(16.dp)
+                    .padding(20.dp)
             ) {
-                Column {
-                    Text(
-                        "LectoScan",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = Color.White
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.AutoStories,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(48.dp)
                     )
-                    Text(
-                        "Scannez, lisez, exportez — le texte propre, pas la photo.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.9f)
-                    )
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text(
+                            "LectoScan",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = Color.White
+                        )
+                        Text(
+                            "Scannez, lisez, exportez — le texte propre, pas la photo.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.92f)
+                        )
+                    }
                 }
             }
+            Spacer(Modifier.height(14.dp))
+            UpdateCard(updater = container.updater)
             Spacer(Modifier.height(16.dp))
             if (sessions.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.DocumentScanner,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                        modifier = Modifier.size(72.dp)
+                    )
+                    Text(
+                        "Aucun scan pour le moment",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        "Appuyez sur + pour scanner un livre ou un document.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
                 Text(
-                    "Aucun scan pour le moment. Appuyez sur + pour scanner un livre ou un document.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    "Vos scans (${sessions.size})",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(bottom = 2.dp)
                 )
             }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(sessions, key = { it.id }) { session ->
                     SessionCard(
                         session = session,
@@ -216,13 +265,13 @@ private fun SessionCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (session.status == SessionStatus.DONE)
                 MaterialTheme.colorScheme.surfaceVariant
             else MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -252,13 +301,16 @@ private fun SessionCard(
                     )
                 }
                 if (session.status == SessionStatus.DONE) {
-                    Text("Terminé", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                    AssistChip(
+                        onClick = {},
+                        label = { Text("Terminé", style = MaterialTheme.typography.labelMedium) }
+                    )
                 }
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (session.status == SessionStatus.ACTIVE) {
-                    OutlinedButton(onClick = onResume) {
+                    FilledTonalButton(onClick = onResume) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null)
                         Spacer(Modifier.padding(2.dp))
                         Text(if (pages.isEmpty()) "Commencer" else "Reprendre (${pages.size})")
