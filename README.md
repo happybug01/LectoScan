@@ -66,7 +66,7 @@ Lien direct du dernier run : onglet [Actions](https://github.com/happybug01/Lect
 
 ## Tests
 
-Suite de tests unitaires (JUnit 4 + Robolectric pour `Bitmap`/`Rect`) couvrant le nettoyage du texte, le contrôle qualité OCR, la détection de double page, le aller-retour JSON des blocs, le prétraitement d'image (flou, contraste, seuillage, recadrage) et les exporteurs TXT/DOCX :
+Suite de tests unitaires (JUnit 4 + Robolectric pour `Bitmap`/`Rect`) couvrant le nettoyage du texte, le contrôle qualité OCR, la détection de double page, le aller-retour JSON des blocs, le prétraitement d'image (flou, contraste, seuillage, recadrage, niveaux de gris, netteté), les exporteurs TXT/DOCX, les formats d'export et les titres de session livre (partie vs livre complet avec couvertures) :
 
 ```bash
 ./gradlew testDebugUnitTest
