@@ -103,7 +103,16 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add apk/
           git commit -m "chore: APK auto build (run ${{ github.run_id }}) [skip ci]" || echo "APK identiques, rien à commit"
-          git push origin "HEAD:${{ github.ref_name }}" || echo "::warning::push APK auto échoué (droits ?) — les APK restent disponibles en artefact de run"
+          if ! git push origin "HEAD:${{ github.ref_name }}" 2>/tmp/push.err; then
+            echo "::warning::push APK auto échoué — voir commentaire PR pour le détail"
+            PR=$(gh pr list --repo "${{ github.repository }}" --head "${{ github.ref_name }}" --json number --jq '.[0].number' 2>/dev/null || echo "")
+            if [ -n "$PR" ]; then
+              { echo '### Échec de la publication auto des APK dans `apk/`'; echo '```'; cat /tmp/push.err; echo '```'; } > /tmp/push-comment.md
+              gh pr comment "$PR" --repo "${{ github.repository }}" --body-file /tmp/push-comment.md || true
+            fi
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload unit test report
         if: always()
