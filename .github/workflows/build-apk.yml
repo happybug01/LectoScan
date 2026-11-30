@@ -101,7 +101,8 @@ jobs:
           cp app/build/outputs/apk/release/LectoScan-release-unsigned.apk apk/LectoScan-release-unsigned.apk
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add apk/
+          git lfs install 2>/dev/null || echo "git-lfs indisponible, tentative sans LFS"
+          git add .gitattributes apk/
           git commit -m "chore: APK auto build (run ${{ github.run_id }}) [skip ci]" || echo "APK identiques, rien à commit"
           if ! git push origin "HEAD:${{ github.ref_name }}" 2>/tmp/push.err; then
             echo "::warning::push APK auto échoué — voir commentaire PR pour le détail"
@@ -113,6 +114,17 @@ jobs:
           fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publier une release GitHub v1.0.0 avec les APK (les releases acceptent les gros fichiers)
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view v1.0.0 --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release create v1.0.0 --repo "${{ github.repository }}" --title "LectoScan v1.0.0 — APK" --notes "APK compilés automatiquement par la CI (run ${{ github.run_id }}). Debug = installable directement (Android 9+), release-unsigned = à signer pour le Play Store." 
+          fi
+          gh release upload v1.0.0 --repo "${{ github.repository }}" --clobber             app/build/outputs/apk/debug/LectoScan.apk             app/build/outputs/apk/release/LectoScan-release-unsigned.apk
 
       - name: Upload unit test report
         if: always()
