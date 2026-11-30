@@ -1,0 +1,2 @@
+# Les APK dépassent la limite de 100 Mo de GitHub en push classique : on les stocke via Git LFS.
+apk/*.apk filter=lfs diff=lfs merge=lfs -text
