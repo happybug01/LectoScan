@@ -63,12 +63,18 @@ jobs:
         run: ./gradlew testDebugUnitTest
 
       - name: Diagnostic — commenter la PR avec le log si les tests échouent
-        if: failure() && github.event_name == 'pull_request'
+        if: failure() && (github.event_name == 'pull_request' || github.event_name == 'push')
         run: |
           ./gradlew testDebugUnitTest > /tmp/test.log 2>&1 || true
-          mkdir -p /tmp/diag
-          { echo '### Échec CI — extrait du log des tests'; echo '```'; grep -E "e: |FAILED|error:|What went wrong|Execution failed|tests completed" /tmp/test.log | head -60; echo '```'; } > /tmp/diag/comment.md
-          gh pr comment ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --body-file /tmp/diag/comment.md
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            PR=${{ github.event.pull_request.number }}
+          else
+            PR=$(gh pr list --repo "${{ github.repository }}" --head "${{ github.ref_name }}" --json number --jq '.[0].number' 2>/dev/null || echo "")
+          fi
+          if [ -n "$PR" ]; then
+            { echo '### Échec CI — extrait du log des tests (run ${{ github.run_id }})'; echo '```'; grep -E "e: |FAILED|error:|What went wrong|Execution failed|tests completed" /tmp/test.log | head -60; echo '```'; } > /tmp/comment.md
+            gh pr comment "$PR" --repo "${{ github.repository }}" --body-file /tmp/comment.md || true
+          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -93,7 +99,7 @@ jobs:
           retention-days: 30
 
       - name: Publier les APK frais dans le dépôt (apk/) — maj auto à chaque build
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         continue-on-error: true
         run: |
           mkdir -p apk
@@ -116,7 +122,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publier une release GitHub v1.0.0 avec les APK (les releases acceptent les gros fichiers)
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
